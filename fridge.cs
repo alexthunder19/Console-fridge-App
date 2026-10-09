@@ -6,6 +6,10 @@ using System.IO;
 
 class Program
 {
+    private static string _filePath;
+    private static SortedDictionary<string, double> _storage = new SortedDictionary<string, double>();
+
+
     //нужны для перерисовки окна, если его уменьшат    
     private static readonly int _windowWidth = 80; //вместо 120
     private static readonly int _windowHeight = 30;
@@ -49,8 +53,7 @@ class Program
         }
         // ---------------------------------       
 
-        // Создаём Sorted словарь storage
-        SortedDictionary<string, double> storage = new SortedDictionary<string, double>();
+        // массив по умолчанию для словаря storage        
         string[] things = new string[] { "10|Хлеба кусок" , "12|Пакет молока", "14|Сыра 100 г",  "14|пиццы кусок",
             "25|Латяо" , "25|Конжак" , "25|Конжак зел",
         "35|Колбаски", "35|Палка сырокопчёной", "35|Сигара",
@@ -64,23 +67,26 @@ class Program
         // Находим путь к стандартной папке "Документы" текущего пользователя Windows
         string docPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         // Объединяем путь с именем нашего файла
-        string filePath = Path.Combine(docPath, "fridge_storage.txt");
+        _filePath = Path.Combine(docPath, "fridge_storage.txt");
 
-        if (!File.Exists(filePath))
+        // ПОДПИСКА НА КРЕСТИК И ЗАКРЫТИЕ ОКНА:
+        AppDomain.CurrentDomain.ProcessExit += new EventHandler(CurrentDomain_ProcessExit);
+
+        if (!File.Exists(_filePath))
         {
             //заполняем Словарь        
             for (int i = 0; i < things.Length; i++)
             {
-                storage.Add(things[i], 1);
+                _storage.Add(things[i], 1);
             }
 
             // Сразу сохраняем этот стартовый список в файл, чтобы он там появился
-            SaveStorageToFile(filePath, storage);
+            SaveStorageToFile(_filePath, _storage);
         }
         else
         {
             // ФАЙЛ ЕСТЬ: Читаем его построчно
-            LoadStorageFromFile(filePath, storage);
+            LoadStorageFromFile(_filePath, _storage);
         }
 
 
@@ -112,16 +118,15 @@ class Program
                     "Ent  Приравнять",
                     "P    добавить позицию",
                     "N    удалить позицию",
-                    "C    установить категорию",
-                    "O    открыть файл",
+                    "C    установить категорию",                    
                     "Esc  Выйти из программы"
             };
 
             // СИТУАЦИЯ 1: Продуктов меньше, чем пунктов меню, либо вообще продуктов нет — выводим меню фиксированно сверху справа
-            if (storage.Count < menuLines.Length)
+            if (_storage.Count < menuLines.Length)
             {
                 // Превращаем словарь в массив пар pairs[], чтобы обращаться по индексу (ведь foreach для пустого/короткого списка неудобен)
-                KeyValuePair<string, double>[] pairs = storage.ToArray();
+                KeyValuePair<string, double>[] pairs = _storage.ToArray();
 
                 // Цикл всегда идёт столько раз, сколько в меню строк
                 for (int i = 0; i < menuLines.Length; i++)
@@ -147,9 +152,13 @@ class Program
                         {
                             Console.Write($"{productName + ":",-19}{pairs[i].Value,4} шт.   ");                            
                         }
-                        else //если значение не целое, то 3 знака
+                        else if (pairs[i].Value * 10 % 1 == 0) //если 1 знак
                         {
-                            Console.Write($"{productName + ":",-19}{pairs[i].Value,6:F1}     ");                            
+                            Console.Write($"{productName + ":",-19}{pairs[i].Value,6}     ");
+                        }
+                        else   //если 2 знака
+                        {
+                            Console.Write($"{productName + ":",-19}{pairs[i].Value,7}     ");
                         }
 
                         Console.Write(new string(' ', 9)); // Дописываем пробелы до начала меню
@@ -170,9 +179,9 @@ class Program
             else
             {
                 int i = 1;
-                int iMenu = (int)((storage.Count - (menuLines.Length - 2)) * 0.5);   //= (int)((storage.Count - (menuLines.Length - 2)) * 0.7);              
+                int iMenu = (int)((_storage.Count - (menuLines.Length - 2)) * 0.5);   //= (int)((storage.Count - (menuLines.Length - 2)) * 0.7);              
 
-                foreach (KeyValuePair<string, double> pair in storage)
+                foreach (KeyValuePair<string, double> pair in _storage)
                 {
                     int groupNum = 0; // По умолчанию - цвет нейтральный
                     string[] keyParts = pair.Key.Split('|');
@@ -189,9 +198,13 @@ class Program
                     {
                         Console.Write($"{productName + ":",-19}{pair.Value,4} шт.   ");                        
                     }
-                    else //если значение не целое, то 3 знака
+                    else if (pair.Value * 10 % 1 == 0) //если 1 знак
                     {
                         Console.Write($"{productName + ":",-19}{pair.Value,6}     ");                        
+                    }
+                    else   //если 2 знака
+                    {
+                        Console.Write($"{productName + ":",-19}{pair.Value,7}     ");
                     }
 
                     Console.Write(new string(' ', 9)); // Дописываем пробелы до начала меню
@@ -222,7 +235,7 @@ class Program
 
             if (key == ConsoleKey.Add || key == ConsoleKey.OemPlus) //******************увеличить **********************************************
             {
-                if (storage.Count == 0)
+                if (_storage.Count == 0)
                 {
                     Console.Write("    сначала добавь позицию");
                     Console.SetCursorPosition(0, Console.CursorTop);
@@ -231,7 +244,7 @@ class Program
                 }
 
                 //добавляем
-                var result = ParseProductAndCount("Увеличим что и сколько? (Стрелка вниз, число): ", storage.Keys.ToArray());
+                var result = ParseProductAndCount("Увеличим что и сколько? (Стрелка вниз, число): ", _storage.Keys.ToArray());
 
                 string str = result.product;
                 double count = result.count;                
@@ -241,13 +254,13 @@ class Program
                 Console.Write(new string(' ', Console.WindowWidth));
                 Console.SetCursorPosition(0, Console.CursorTop - 1);
 
-                if (count <= 0 || !storage.ContainsKey(str))
+                if (count <= 0 || !_storage.ContainsKey(str))
                 {
                     Console.Write("    добавил 0... " );
                 }
-                else if (storage.ContainsKey(str))
+                else if (_storage.ContainsKey(str))
                 {
-                    storage[str] += count; //приплюсуем к элементу Словаря
+                    _storage[str] += count; //приплюсуем к элементу Словаря
                     Console.Write($"    добавлены {count} \"{str.Split('|')[1]}\" " );
                 }
 
@@ -258,10 +271,10 @@ class Program
 
             else if (key == ConsoleKey.Subtract || key == ConsoleKey.OemMinus) //******************вычесть ******************************************
             {                
-                if (storage.Count == 0)  //хол-к пуст           
+                if (_storage.Count == 0)  //хол-к пуст           
                     continue;
 
-                var result = ParseProductAndCount("уменьшим что и сколько? (Стрелка вниз, число): ", storage.Keys.ToArray());
+                var result = ParseProductAndCount("уменьшим что и сколько? (Стрелка вниз, число): ", _storage.Keys.ToArray());
                 string str = result.product;
                 double count = result.count;
                
@@ -271,19 +284,19 @@ class Program
                 Console.SetCursorPosition(0, Console.CursorTop - 1);
 
                 //если человек написал 0, либо нет такого продукта, либо продукт закончился, то не вычитаем
-                if (count <= 0 || !storage.ContainsKey(str) || storage[str] == 0)
+                if (count <= 0 || !_storage.ContainsKey(str) || _storage[str] == 0)
                     Console.Write("    вычли 0...");
-                else if (storage.ContainsKey(str)) //иначе вычитаем
+                else if (_storage.ContainsKey(str)) //иначе вычитаем
                 {
-                    if(count > storage[str])
+                    if(count > _storage[str])
                     {
-                        Console.Write($"    съедены {storage[str]} \"{str.Split('|')[1]}\"");
-                        storage[str] = 0;                        
+                        Console.Write($"    съедены {_storage[str]} \"{str.Split('|')[1]}\"");
+                        _storage[str] = 0;                        
                     }                        
                     else
                     {
                         Console.Write($"    съедены {count} \"{str.Split('|')[1]}\"");
-                        storage[str] -= count; //вычтем у элемента Словаря 
+                        _storage[str] -= count; //вычтем у элемента Словаря 
                     }
                 }
                 Console.SetCursorPosition(0, Console.CursorTop);
@@ -293,7 +306,7 @@ class Program
 
             else if (key == ConsoleKey.Enter) //***************** приравнять ***************************************
             {
-                if (storage.Count == 0)
+                if (_storage.Count == 0)
                 {
                     Console.Write("    сначала добавь позицию");
                     Console.SetCursorPosition(0, Console.CursorTop);
@@ -302,7 +315,7 @@ class Program
                 }
 
                 //добавляем
-                var result = ParseProductAndCount("продукт и количество? (Стрелка вниз, число): ", storage.Keys.ToArray());
+                var result = ParseProductAndCount("продукт и количество? (Стрелка вниз, число): ", _storage.Keys.ToArray());
 
                 string str = result.product;
                 double count = result.count;                
@@ -312,13 +325,13 @@ class Program
                 Console.Write(new string(' ', Console.WindowWidth));
                 Console.SetCursorPosition(0, Console.CursorTop - 1);
 
-                if (count == -1 || !storage.ContainsKey(str))
+                if (count == -1 || !_storage.ContainsKey(str))
                 {
                     Console.Write("    добавил 0... ");
                 }
-                else if (storage.ContainsKey(str))
+                else if (_storage.ContainsKey(str))
                 {
-                    storage[str] = count; //занесём в элемент Словаря
+                    _storage[str] = count; //занесём в элемент Словаря
                     Console.Write($"    теперь \"{str.Split('|')[1]}\" = {count}");
                 }
 
@@ -346,7 +359,7 @@ class Program
                 }
                 // пробежимся по всему хол-ку, может там уже есть такое название (пусть даже в другом регистре)
                 bool isContains = false;
-                foreach (KeyValuePair<string, double> pair in storage)
+                foreach (KeyValuePair<string, double> pair in _storage)
                 {
                     string[] parts = pair.Key.Split('|'); //очистим от начальной '|'                    
 
@@ -378,13 +391,13 @@ class Program
                     continue;
 
                 str = $"{categ}|{str}"; // Собираем обратно ключ "0|Пакет молока"
-                storage[str] = count;  //добавим в Словарь                
+                _storage[str] = count;  //добавим в Словарь                
             }
 
 
             else if (key == ConsoleKey.N) //******************удалить позицию******************************************
             {
-                if (storage.Count == 0)
+                if (_storage.Count == 0)
                 {
                     Console.Write("    нечего удалять, лучше добавь");
                     Console.SetCursorPosition(0, Console.CursorTop);
@@ -392,7 +405,7 @@ class Program
                     continue;
                 }
 
-                string str = InputStringWithHints("что удалить? (буквы + Стрелка): ", storage.Keys.ToArray());
+                string str = InputStringWithHints("что удалить? (буквы + Стрелка): ", _storage.Keys.ToArray());
                 
                 //стираем
                 Console.SetCursorPosition(0, Console.CursorTop - 1);
@@ -405,14 +418,14 @@ class Program
                     Console.Write("    не удалено...");
                 }
                 // 2. Если не пустая, проверяем, что товара нет в базе
-                else if (!storage.ContainsKey(str))
+                else if (!_storage.ContainsKey(str))
                 {
                     Console.Write($"    \"{str}\" нет в списке..");
                 }
                 // 3. Во всех остальных случаях (строка заполнена и товар точно есть) — удаляем!
                 else
                 {
-                    storage.Remove(str);
+                    _storage.Remove(str);
                     Console.Write($"    \"{str.Split('|')[1]}\" удалены...");
                 }                
 
@@ -423,7 +436,7 @@ class Program
             if (key == ConsoleKey.C) //******************установить категорию **********************************************
             {
                 //добавляем
-                string str = InputStringWithHints("выбери продукт (буквы + Стрелка): ", storage.Keys.ToArray());
+                string str = InputStringWithHints("выбери продукт (буквы + Стрелка): ", _storage.Keys.ToArray());
                 if (str == "") //если ничё не ввёл - выходим
                 {
                     //стираем
@@ -443,9 +456,9 @@ class Program
                     int categ = SetCategory("номер категории(1-6): ");
                     if (categ == -1) // если пользователь нажал Esc                    
                         continue;
-                    double value = storage[str];
-                    storage.Remove(str);
-                    storage[$"{categ}|{str.Split('|')[1]}"] = value;                    
+                    double value = _storage[str];
+                    _storage.Remove(str);
+                    _storage[$"{categ}|{str.Split('|')[1]}"] = value;                    
                 }
                 else  //значит пользователь вбивал руками(
                 {
@@ -469,19 +482,19 @@ class Program
                 try
                 {
                     // 1. Сначала сохраняем текущее состояние из памяти в файл, чтобы пользователь видел актуальный список
-                    SaveStorageToFile(filePath, storage);
+                    SaveStorageToFile(_filePath, _storage);
 
                     // 2. Запускаем системный Блокнот Windows и передаем ему путь к нашему файлу
-                    var process = System.Diagnostics.Process.Start("notepad.exe", filePath);
+                    var process = System.Diagnostics.Process.Start("notepad.exe", _filePath);
 
                     // 3. Заставляем нашу консоль замереть и подождать, пока пользователь не закроет Блокнот!
                     process.WaitForExit();
 
                     // 4. Как только Блокнот закрыт — полностью очищаем старый словарь в памяти...
-                    storage.Clear();
+                    _storage.Clear();
 
                     // 5. ...и вызываем ваш метод чтения файла заново! Программа подтянет все ручные изменения                    
-                    LoadStorageFromFile(filePath, storage);
+                    LoadStorageFromFile(_filePath, _storage);
 
                     Console.SetCursorPosition(0, Console.CursorTop);
                     Console.Write("    список обновлен!    ");                    
@@ -499,7 +512,7 @@ class Program
             else if (key == ConsoleKey.Escape) //******************выход**************************************************
             {
                 // ПЕРЕД ВЫХОДОМ сохраняем все изменения в файл в Документы!
-                SaveStorageToFile(filePath, storage);
+                SaveStorageToFile(_filePath, _storage);
 
                 Console.Write("      до скорого! ");
                 System.Threading.Thread.Sleep(500);
@@ -628,7 +641,7 @@ class Program
             num = 1;
 
         //округляем до 3-х цифр после запятой
-        num = Math.Round(num, 3, MidpointRounding.AwayFromZero);
+        num = Math.Round(num, 2, MidpointRounding.AwayFromZero);
         return num;
     }
     static string InputString(string inputMessage, int max)
@@ -1215,6 +1228,12 @@ class Program
         {
             // Защита: если файл заблокирован другой программой, не падаем
         }
+    }
+    static void CurrentDomain_ProcessExit(object sender, EventArgs e)
+    {
+        // Как бы пользователь ни закрыл программу (крестиком, Alt+F4 или через Escape),
+        // этот код ГАРАНТИРОВАННО успеет выполниться перед выключением!
+        SaveStorageToFile(_filePath, _storage);
     }
 
 
