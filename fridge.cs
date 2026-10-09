@@ -6,9 +6,17 @@ using System.IO;
 
 class Program
 {
+    // -------------------------------ДЛЯ ПЕРЕХВАТА КРЕСТИКА ------------------------------
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetConsoleCtrlHandler(ConsoleCtrlDelegate handler, bool add);
+
+    // Специальный тип делегата для Windows
+    private delegate bool ConsoleCtrlDelegate(int sig);
+    private static ConsoleCtrlDelegate _gcPreventHandler; // Защита от сборщика мусора
+
     private static string _filePath;
     private static SortedDictionary<string, double> _storage = new SortedDictionary<string, double>();
-
+    //-------------------------------------------------------------------------------------
 
     //нужны для перерисовки окна, если его уменьшат    
     private static readonly int _windowWidth = 80; //вместо 120
@@ -70,7 +78,9 @@ class Program
         _filePath = Path.Combine(docPath, "fridge_storage.txt");
 
         // ПОДПИСКА НА КРЕСТИК И ЗАКРЫТИЕ ОКНА:
-        AppDomain.CurrentDomain.ProcessExit += new EventHandler(CurrentDomain_ProcessExit);
+        _gcPreventHandler = new ConsoleCtrlDelegate(HandlerForWindowsClose);
+        SetConsoleCtrlHandler(_gcPreventHandler, true);
+
 
         if (!File.Exists(_filePath))
         {
@@ -1229,11 +1239,17 @@ class Program
             // Защита: если файл заблокирован другой программой, не падаем
         }
     }
-    static void CurrentDomain_ProcessExit(object sender, EventArgs e)
+    static bool HandlerForWindowsClose(int sig)
     {
-        // Как бы пользователь ни закрыл программу (крестиком, Alt+F4 или через Escape),
-        // этот код ГАРАНТИРОВАННО успеет выполниться перед выключением!
-        SaveStorageToFile(_filePath, _storage);
+        // Сигнал 2 — это нажатие крестика окна или закрытие консоли
+        if (sig == 2)
+        {
+            // Успеваем сбросить данные в файл «Документы»!
+            SaveStorageToFile(_filePath, _storage);
+        }
+
+        // Возвращаем false, чтобы Windows после сохранения могла спокойно закрыть программу
+        return false;
     }
 
 
