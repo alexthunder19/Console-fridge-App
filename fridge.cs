@@ -374,7 +374,7 @@ class Program
                 {
                     string[] parts = pair.Key.Split('|'); //очистим от начальной '|'                    
 
-                    if (parts[1].ToLower().Trim() == str.ToLower().Trim())
+                    if (parts[1].ToLower().Replace(" ", "") == str.ToLower().Replace(" ", ""))
                     {
                         isContains = true;
                         break;
@@ -459,35 +459,74 @@ class Program
                     Console.SetCursorPosition(0, Console.CursorTop);
                     System.Threading.Thread.Sleep(1300);
                     continue;
+                }
+
+                int categ = SetCategory("номер категории(1-6): ");
+                if (categ == -1) // если пользователь нажал Esc                    
+                    continue;
+                double value = _storage[str];
+                _storage.Remove(str);
+                _storage[$"{categ}|{str.Split('|')[1]}"] = value;
+            }
+
+
+            else if (key == ConsoleKey.P)  //******************переименовать**********************************************
+            {
+                //добавляем
+                string str = InputStringWithHints("выбери продукт (буквы + Стрелка): ", _storage.Keys.ToArray());
+                if (str == "") // если пользователь нажал Esc                    
+                    continue;
+
+                string name = InputString("введи новое имя: ", 18);
+
+                if (name == "") //если нажал Esc - выходим
+                {
+                    //стираем
+                    Console.SetCursorPosition(0, Console.CursorTop - 2);
+                    Console.Write(new string(' ', Console.WindowWidth * 2));
+                    Console.SetCursorPosition(0, Console.CursorTop - 2);
+                    //выходим
+                    Console.Write("    не изменено...");
+                    Console.SetCursorPosition(0, Console.CursorTop);
+                    System.Threading.Thread.Sleep(1300);
+                    continue;
 
                 }
-                
-                if (str.Contains('|')) //значит пользователь выбирал стрелочкой
-                {                    
-                    int categ = SetCategory("номер категории(1-6): ");
-                    if (categ == -1) // если пользователь нажал Esc                    
-                        continue;
-                    double value = _storage[str];
-                    _storage.Remove(str);
-                    _storage[$"{categ}|{str.Split('|')[1]}"] = value;                    
+                // пробежимся по всему хол-ку, может там уже есть такое название (пусть даже в другом регистре)
+                bool isContains = false;
+                string name0 = str.Split('|')[1]; //старое имя
+
+                foreach (KeyValuePair<string, double> pair in _storage)
+                {
+                    string[] parts = pair.Key.Split('|'); //очистим от начальной '|'                    
+
+                    //каждый элемент словаря должен быть не равен новому имени (name), но может быть равен старому (name0)
+                    if (parts[1].ToLower().Replace(" ", "") == name.ToLower().Replace(" ", "") && parts[1].ToLower().Replace(" ", "") != name0.ToLower().Replace(" ", ""))
+                    {
+                        isContains = true;
+                        break;
+                    }
                 }
-                else  //значит пользователь вбивал руками(
+
+                if (isContains)
                 {
                     //стираем
                     Console.SetCursorPosition(0, Console.CursorTop - 1);
                     Console.Write(new string(' ', Console.WindowWidth));
                     Console.SetCursorPosition(0, Console.CursorTop - 1);
                     //выходим
-                    Console.Write($"    \"{str}\" нету!");
+                    Console.Write($"    \"{name.ToLower()}\" уже есть на складе!");
                     Console.SetCursorPosition(0, Console.CursorTop);
                     System.Threading.Thread.Sleep(1200);
+                    continue;
                 }
-            }
 
-
-            else if (key == ConsoleKey.P)  //******************переименовать**********************************************
-            {
-
+                //извлекаем из старой записи Кол-во и Категорию
+                double value = _storage[str];
+                int categ = int.Parse(str.Split('|')[0]);
+                
+                _storage.Remove(str); //удаляем
+                _storage[$"{categ}|{name}"] = value; // добавляем обратно в словарь, например: "3|Пакет молока = 1"
             }
 
             else if (key == ConsoleKey.O) //***************** открыть файл в Блокноте *****************
@@ -679,11 +718,7 @@ class Program
             if (keyInfo.Key == ConsoleKey.Enter)
             {
                 // Если одни пробелы       
-                if (string.IsNullOrWhiteSpace(str))
-                {
-                    str = "";
-                    break;
-                }
+                if (string.IsNullOrWhiteSpace(str)) continue;                
 
                 //Чистим строку
                 str = str.Trim();
@@ -761,15 +796,14 @@ class Program
             // нажат ENTER — завершаем ввод
             if (keyInfo.Key == ConsoleKey.Enter)
             {
-                // Если не нажата перед этим стрелка       
+                // только если нажата перед этим стрелка       
                 if (isArrow)
                 {
                     // Извлекаем ОРИГИНАЛЬНЫЙ КЛЮЧ с палочкой (например, "1|Пакет молока") по сохранённому индексу
                     str = hints[hintsIndex];
-                }
-
-                Console.WriteLine();
-                return str;                
+                    Console.WriteLine();
+                    return str;
+                }                       
             }
 
             // нажата СТРЕЛКА ВНИЗ — листаем подсказки
@@ -840,7 +874,7 @@ class Program
             // нажата обычная буква или знак — печатаем
             else if (!char.IsControl(keyInfo.KeyChar))
             {
-                if (str.Length < 4)
+                if (str.Length < 3)
                 {
                     str += keyInfo.KeyChar;
                     userStr = str; // Запоминаем, что это ввёл именно пользователь
