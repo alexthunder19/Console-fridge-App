@@ -126,9 +126,10 @@ class Program
                     "+    Увеличить",
                     "-    Уменьшить",
                     "Ent  Приравнять",
-                    "P    добавить позицию",
-                    "N    удалить позицию",
-                    "C    установить категорию",                    
+                    "Ins  добавить позицию",
+                    "Del  удалить позицию",
+                    "C    установить категорию",
+                    "P    переименовать",
                     "Esc  Выйти из программы"
             };
 
@@ -160,7 +161,7 @@ class Program
 
                         if (pairs[i].Value % 1 == 0) 
                         {
-                            Console.Write($"{productName + ":",-19}{pairs[i].Value,4} шт.   ");                            
+                            Console.Write($"{productName + ":",-19}{pairs[i].Value,4} шт    ");                            
                         }
                         else if (pairs[i].Value * 10 % 1 == 0) //если 1 знак
                         {
@@ -206,7 +207,7 @@ class Program
 
                     if (pair.Value % 1 == 0)
                     {
-                        Console.Write($"{productName + ":",-19}{pair.Value,4} шт.   ");                        
+                        Console.Write($"{productName + ":",-19}{pair.Value,4} шт    ");                        
                     }
                     else if (pair.Value * 10 % 1 == 0) //если 1 знак
                     {
@@ -350,7 +351,7 @@ class Program
             }
 
 
-            if (key == ConsoleKey.P) //******************добавить позицию**********************************************
+            if (key == ConsoleKey.Insert) //******************добавить позицию**********************************************
             {
                 //добавляем
                 string str = InputString("введи новую позицию: ", 18);
@@ -405,7 +406,7 @@ class Program
             }
 
 
-            else if (key == ConsoleKey.N) //******************удалить позицию******************************************
+            else if (key == ConsoleKey.Delete) //******************удалить позицию******************************************
             {
                 if (_storage.Count == 0)
                 {
@@ -484,6 +485,10 @@ class Program
             }
 
 
+            else if (key == ConsoleKey.P)  //******************переименовать**********************************************
+            {
+
+            }
 
             else if (key == ConsoleKey.O) //***************** открыть файл в Блокноте *****************
             {
@@ -516,7 +521,6 @@ class Program
 
                 System.Threading.Thread.Sleep(1000);
             }
-
 
 
             else if (key == ConsoleKey.Escape) //******************выход**************************************************
